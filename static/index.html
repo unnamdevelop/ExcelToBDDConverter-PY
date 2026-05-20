@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BDD Converter</title>
+
+  <!-- Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=DM+Sans:wght@300;400;500;600&family=IBM+Plex+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+
+  <!-- CDN Libraries (require internet connection) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+
+  <!-- App styles -->
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+<div class="shell">
+
+  <!-- ── Header ─────────────────────────────────────────────── -->
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-name">BDD Converter</span>
+      <div class="brand-sep"></div>
+      <span class="brand-sub">Test Case Intelligence</span>
+    </div>
+    <div class="topbar-tags">
+      <span class="tag tag-excel">Excel</span>
+      <span class="tag tag-word">Word</span>
+      <span class="tag tag-bdd">BDD</span>
+    </div>
+  </header>
+
+  <!-- ── Hero ───────────────────────────────────────────────── -->
+  <section class="hero">
+    <h1 class="hero-title">Convert test cases to <em>BDD Gherkin</em></h1>
+    <p class="hero-desc">Upload your Excel or Word file, choose your BDD style and generate Gherkin scenarios.</p>
+  </section>
+
+  <!-- ── Main two-column grid ───────────────────────────────── -->
+  <div class="main-grid">
+
+    <!-- LEFT: Input panels -->
+    <div>
+
+      <!-- Step 1: Upload -->
+      <div class="panel">
+        <div class="panel-head">
+          <div class="ph-icon phi-teal">&#128194;</div>
+          <div class="ph-title">Upload Document</div>
+          <span class="ph-step">Step 1</span>
+        </div>
+        <div class="panel-body">
+          <div class="upload-zone" id="upload-zone"
+               ondragover="onDragOver(event)"
+               ondragleave="onDragLeave(event)"
+               ondrop="onDrop(event)">
+            <input type="file" id="file-input" accept=".xlsx,.xls,.docx"
+                   onchange="onFileSelect(event)">
+            <div class="upload-icon">&#128203;</div>
+            <div class="upload-title">Drop your file here</div>
+            <div class="upload-sub">or click to browse</div>
+            <div class="upload-formats">
+              <span class="fmt-pill fmt-xlsx">.xlsx</span>
+              <span class="fmt-pill fmt-xlsx">.xls</span>
+              <span class="fmt-pill fmt-docx">.docx</span>
+            </div>
+          </div>
+
+          <!-- File loaded indicator -->
+          <div class="file-loaded" id="file-loaded">
+            <span id="file-icon" style="font-size:22px">&#128202;</span>
+            <div class="file-info">
+              <div class="file-name" id="file-name"></div>
+              <div class="file-meta" id="file-meta"></div>
+            </div>
+            <button class="file-remove" onclick="removeFile()">&#215;</button>
+          </div>
+
+          <!-- Preview table -->
+          <div class="preview-wrap" id="preview-wrap">
+            <div class="preview-label">Preview</div>
+            <div class="preview-table-wrap">
+              <table class="preview-table" id="preview-table"></table>
+            </div>
+            <div class="preview-count" id="preview-count"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Step 2: Format Instructions -->
+      <div class="panel">
+        <div class="panel-head">
+          <div class="ph-icon phi-amber">&#9999;</div>
+          <div class="ph-title">Format Instructions</div>
+          <span class="ph-step">Step 2</span>
+        </div>
+        <div class="panel-body">
+
+          <div class="field">
+            <div class="field-label">BDD Output Style</div>
+            <select id="bdd-style">
+              <option value="both">Mixed — AI decides per test case</option>
+              <option value="scenario">Scenario only</option>
+              <option value="outline">Scenario Outline only</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <div class="field-label">Feature Name <span class="req">*</span></div>
+            <input type="text" id="feature-name" placeholder="e.g. Zelle Login and Transfer">
+          </div>
+
+          <div class="divider"></div>
+
+          <!-- Hidden fields — values set by app.js/rules.js -->
+          <input    type="hidden" id="fmt-prompt">
+          <textarea              id="extra-rules" style="display:none"></textarea>
+
+          <div class="err-box" id="err-box"></div>
+
+          <button class="convert-btn" id="conv-btn" onclick="runConversion()">
+            <span class="b-ico">Convert to BDD</span>
+            <div class="spin"></div>
+          </button>
+        </div>
+      </div>
+
+    </div><!-- end LEFT -->
+
+    <!-- RIGHT: Output -->
+    <div>
+
+      <!-- Placeholder shown before first conversion -->
+      <div id="placeholder" style="background:var(--card);border:1.5px dashed var(--border);
+           border-radius:var(--r3);padding:48px 28px;text-align:center">
+        <div style="font-size:48px;margin-bottom:14px">&#129514;</div>
+        <div style="font-family:'Instrument Serif',serif;font-size:20px;color:var(--ink);margin-bottom:8px">
+          BDD scenarios appear here
+        </div>
+        <div style="font-size:13px;color:var(--ink3);max-width:280px;margin:0 auto;line-height:1.6">
+          Upload a file, fill in the Feature Name and click Convert.
+        </div>
+      </div>
+
+      <!-- Output card (shown after conversion) -->
+      <div class="output-full" id="output-full">
+        <div class="output-card">
+
+          <!-- Output topbar -->
+          <div class="out-topbar">
+            <div class="out-title">
+              BDD Scenarios
+              <span class="out-count" id="out-count">0</span>
+            </div>
+            <div class="out-actions">
+              <button class="out-btn" onclick="copyAll()">Copy All</button>
+              <button class="out-btn" onclick="dlFeature()">Download .feature</button>
+            </div>
+          </div>
+
+          <!-- Stats -->
+          <div class="stats-bar">
+            <div class="stat-item">
+              <span class="stat-num" id="st-sc">0</span>
+              <span class="stat-lbl">scenarios</span>
+            </div>
+            <div class="stat-sep"></div>
+            <div class="stat-item">
+              <span class="stat-num" id="st-st">0</span>
+              <span class="stat-lbl">steps</span>
+            </div>
+            <div class="stat-sep"></div>
+            <div class="stat-item">
+              <span class="stat-num" id="st-cov">-</span>
+              <span class="stat-lbl">TCs covered</span>
+            </div>
+          </div>
+
+          <!-- Progress bar -->
+          <div class="progress-wrap" id="prog-wrap">
+            <div class="progress-label">
+              <span id="prog-txt">Processing...</span>
+              <span id="prog-pct">0%</span>
+            </div>
+            <div class="progress-bar-bg">
+              <div class="progress-bar-fill" id="prog-fill" style="width:0%"></div>
+            </div>
+          </div>
+
+          <!-- View tabs -->
+          <div class="view-tabs" id="view-tabs" style="display:none">
+            <button class="view-tab active" onclick="swView('full',this)">Full Feature File</button>
+            <button class="view-tab"        onclick="swView('list',this)">Scenario List</button>
+          </div>
+
+          <!-- Full Gherkin view -->
+          <div class="gherkin-full-wrap active" id="view-full">
+            <div class="gherkin-toolbar">
+              <span class="gh-info" id="gh-info"></span>
+              <div style="display:flex;gap:8px">
+                <button class="sc-btn" onclick="copyAll()">Copy</button>
+                <button class="sc-btn" onclick="dlFeature()">Download</button>
+              </div>
+            </div>
+            <div class="gh-editor" id="gh-editor" contenteditable="true" spellcheck="false"></div>
+          </div>
+
+          <!-- Scenario list view -->
+          <div class="sc-list-wrap" id="view-list">
+            <div id="sc-list"></div>
+          </div>
+
+          <!-- Single scenario detail -->
+          <div class="sc-detail-wrap" id="sc-detail">
+            <div class="sc-detail-code" id="sc-code"></div>
+            <div class="sc-btns">
+              <button class="sc-btn" onclick="cpDetail()">Copy scenario</button>
+              <button class="sc-btn" onclick="closeDetail()">Back</button>
+            </div>
+          </div>
+
+        </div>
+      </div><!-- end output-full -->
+
+    </div><!-- end RIGHT -->
+  </div><!-- end main-grid -->
+
+  <footer class="footer">BDD Converter &nbsp;.&nbsp; JIRA AI Analysis Service Suite</footer>
+
+</div><!-- end shell -->
+
+<!-- ── JavaScript modules (order matters) ─────────────────── -->
+<script src="/js/rules.js"></script>       <!-- 52 BDD rules               -->
+<script src="/js/fileParser.js"></script>  <!-- Excel / Word parsing        -->
+<script src="/js/gherkin.js"></script>     <!-- Gherkin builder + renderer  -->
+<script src="/js/app.js"></script>         <!-- Init + runConversion()      -->
+
+</body>
+</html>
